@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * Writes the datagen code of the Model mode (ExtendedModelTemplateBuilder).
- * 
+ *
  * The model is converted with its parents resolved (flatModel). The parent expression and the location of
  * the texture slots are settings (remembered values, defaults below).
  */
@@ -31,7 +31,7 @@ public final class ModelCode {
 	public static final String TEXTURE_SLOT_BASE = "TextureSlot";
 
 	/** The code settings (Output settings): {parent identifier expression, location in front of the texture slot names}. A saved value replaces
-	 *  the base value; the settings never save an empty value. */
+	 *  the base value, a saved empty value stays empty (no parent call, texture slots without a location). */
 	public static String[] codeCfg() {
 		String[] c = {PARENT_BASE, TEXTURE_SLOT_BASE};
 		try {
@@ -80,7 +80,8 @@ public final class ModelCode {
 		StringBuilder b = new StringBuilder();
 		StringBuilder body = new StringBuilder();
 		body.append("\treturn ExtendedModelTemplateBuilder.builder()");
-		body.append(".parent(").append(cfg[0]).append(")\n");   // always: the parent of the settings, whatever the model's own parent is
+		if (!cfg[0].isEmpty()) body.append(".parent(").append(cfg[0]).append(")");   // the parent of the settings, whatever the model's own parent is, left out when the setting is empty
+		body.append("\n");
 		if (m.get("ambientocclusion") instanceof Boolean) body.append(T4).append(".ambientOcclusion(").append(m.get("ambientocclusion")).append(")\n");
 		if (m.get("gui_light") instanceof String) body.append(T4).append(".guiLight(UnbakedModel.GuiLight.").append(Names.constName((String) m.get("gui_light"))).append(")\n");
 		if (m.get("render_type") instanceof String) body.append(T4).append(".renderType(\"").append(m.get("render_type")).append("\")\n");
@@ -116,7 +117,7 @@ public final class ModelCode {
 						for (int i = 0; i < 3; i++) if (r.get("xyz".substring(i, i + 1)) instanceof Number) e[i] = Json.num(r.get("xyz".substring(i, i + 1)));
 					}
 					lines.add(T5 + ".rotation(rotationBuilder -> rotationBuilder.eulerXYZ(" + codeNums(e) + ").origin(" + codeNums(o) + ")"
-							+ (Boolean.TRUE.equals(r.get("rescale")) ? ".rescale(true)" : "") + ")");
+						+ (Boolean.TRUE.equals(r.get("rescale")) ? ".rescale(true)" : "") + ")");
 				}
 				if (Boolean.FALSE.equals(el.get("shade"))) lines.add(T5 + ".shade(false)");
 				if (el.get("light_emission") instanceof Number && Json.num(el.get("light_emission")) > 0) lines.add(T5 + ".lightEmission(" + (int) Json.num(el.get("light_emission")) + ")");

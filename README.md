@@ -50,7 +50,7 @@ In **Voxel Shape** mode, Euclid covers the selected model with boxes. Straight e
 public static final VoxelShape VOXEL_SHAPE = Stream.of(Block.box(0.0D, 0.0D, 0.0D, 16.0D, 16.0D, 16.0D)).reduce((a, b) -> Shapes.join(a, b, BooleanOp.OR)).get();
 ```
 
-In **Model** mode, Euclid turns the model into data code using NeoForge's `ExtendedModelTemplateBuilder`. Each model is only written once, no matter how many variants use it. The `parent` identifier and the `texture` texture slot location can be set in the settings.
+In **Model** mode, Euclid turns the model into data code using NeoForge's `ExtendedModelTemplateBuilder`. Each model is only written once, no matter how many variants use it. The `parent` identifier and the `texture` texture slot location can be set in the settings. An empty `parent` identifier leaves out the parent call entirely.
 
 ``` JAVA
 public static ExtendedModelTemplate model() {

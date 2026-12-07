@@ -4,6 +4,7 @@ import com.axanthic.euclid.io.Prefs;
 import com.axanthic.euclid.load.Multiblock;
 import com.axanthic.euclid.output.ModelCode;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
@@ -18,6 +19,7 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -36,8 +38,8 @@ final class SettingsView extends JComponent {
 	 * The page of each row is in NAV_PAGES.
 	 */
 	private static final String[] NAV = {"General Settings", "Hotkey Settings", "Output Settings", "Viewer Settings",
-			"Pair Settings", "Depth Settings", "Height Settings", "Width Settings",
-			"Span Settings", "Depth Settings", "Height Settings", "Width Settings"};
+		"Pair Settings", "Depth Settings", "Height Settings", "Width Settings",
+		"Span Settings", "Depth Settings", "Height Settings", "Width Settings"};
 
 	/**
 	 * Page that each row of the page list opens, -1 marks a section headline.
@@ -65,30 +67,24 @@ final class SettingsView extends JComponent {
 	 * The rows are depth, height and width.
 	 */
 	private static final String[][] PAIR_NAMES = {
-			{"Depth Property", "Front Value", "Back Value"},
-			{"Height Property", "Bottom Value", "Top Value"},
-			{"Width Property", "Left Value", "Right Value"}};
+		{"Depth Property", "Front Value", "Back Value"},
+		{"Height Property", "Bottom Value", "Top Value"},
+		{"Width Property", "Left Value", "Right Value"}};
 
 	/**
 	 * Labels of the fields of the span pages, the property followed by the three values.
 	 * The rows are depth, height and width.
 	 */
 	private static final String[][] SPAN_NAMES = {
-			{"Depth Property", "Front Value", "Center Value", "Back Value"},
-			{"Height Property", "Bottom Value", "Center Value", "Top Value"},
-			{"Width Property", "Left Value", "Center Value", "Right Value"}};
+		{"Depth Property", "Front Value", "Center Value", "Back Value"},
+		{"Height Property", "Bottom Value", "Center Value", "Top Value"},
+		{"Width Property", "Left Value", "Center Value", "Right Value"}};
 
 	/**
 	 * Hint shown at the end of a field whose value clashes with another one.
 	 * Conflicting multiblock settings are not used.
 	 */
 	private static final String CONFLICT = "Conflict detected";
-
-	/**
-	 * Client property of a text field that holds its value from before it was emptied on entering.
-	 * It is null while the field is not focused.
-	 */
-	private static final String BEFORE = "euclid.before";
 
 	private final JTextField[] outF = new JTextField[OUT_NAMES.length];
 
@@ -194,6 +190,7 @@ final class SettingsView extends JComponent {
 				if (recording < 0) {
 					if (code == swallow) e.consume();
 					else if (code == KeyEvent.VK_TAB) { e.consume(); focusField(null, e.isShiftDown()); }   // into the text fields of the page
+					else if ((code == KeyEvent.VK_UP || code == KeyEvent.VK_DOWN) && (e.getModifiersEx() & Hotkeys.MASKS) == 0) { e.consume(); stepPage(code == KeyEvent.VK_DOWN ? 1 : -1); }   // through the page list like through the models
 					return;
 				}
 				e.consume();   // while recording no other hotkey may fire
@@ -222,7 +219,7 @@ final class SettingsView extends JComponent {
 		setLayout(null);
 		for (int i = 0; i < OUT_NAMES.length; i++) {
 			final int idx = i;
-			outF[i] = newField(OUT_DEFAULTS[i], () -> {
+			outF[i] = newField(() -> {
 				savePref(OUT_KEYS[idx], outF[idx].getText(), OUT_DEFAULTS[idx]);
 				onOutputChanged.run();
 			});
@@ -232,7 +229,7 @@ final class SettingsView extends JComponent {
 			for (var slot = 0; slot < mbF[mbPage].length; slot++) {
 				var key = SettingsView.multiblockKey(mbPage, slot);
 				var fallback = SettingsView.multiblockDefault(mbPage, slot);
-				var field = mbF[mbPage][slot] = newField(fallback, null);
+				var field = mbF[mbPage][slot] = newField(null);
 				field.getDocument().addDocumentListener(new FieldListener(() -> {
 					savePref(key, field.getText(), fallback);
 					multiblock = Multiblock.load();
@@ -243,10 +240,11 @@ final class SettingsView extends JComponent {
 	}
 
 	/**
-	 * Creates a hidden settings text field in the style of the design and adds it to this view, a field showing its default empties when entered.
-	 * A field left empty gets its previous value back, the action runs after every edit that is not part of loading the saved values.
+	 * Creates a hidden settings text field in the style of the design and adds it to this view, entering a field keeps its text so it can be edited.
+	 * A field left empty stays empty, the action runs after every edit that is not part of loading the saved values.
+	 * The view is repainted when the focus changes, so the outline of the focused field follows it.
 	 */
-	private JTextField newField(String pDefault, Runnable pOnChange) {
+	private JTextField newField(Runnable pOnChange) {
 		var f = new JTextField();
 		f.setOpaque(false);
 		f.setBorder(BorderFactory.createEmptyBorder());
@@ -261,21 +259,9 @@ final class SettingsView extends JComponent {
 		}
 		f.addFocusListener(new FocusAdapter() {
 			@Override public void focusGained(FocusEvent e) {
-				if (pDefault.isEmpty() || !f.getText().trim().equals(pDefault)) {
-					return;
-				}
-				f.putClientProperty(BEFORE, f.getText());
-				loading = true;
-				f.setText("");
-				loading = false;
 				repaint();
 			}
 			@Override public void focusLost(FocusEvent e) {
-				var before = (String) f.getClientProperty(BEFORE);
-				f.putClientProperty(BEFORE, null);
-				if (f.getText().isBlank()) {
-					f.setText(before == null ? pDefault : before);
-				}
 				showStart(f);   // a long value shows its beginning again as soon as the field is left
 				repaint();
 			}
@@ -332,27 +318,30 @@ final class SettingsView extends JComponent {
 	}
 
 	/**
-	 * Paints the value a focused, emptied field had before, as ghost text like the hotkey fields.
-	 * It comes back when the field is left empty.
+	 * Paints a one pixel outline in the hero color just inside the rectangle of a field, the sign of the field being active.
+	 * A text field is active while it is focused, a hotkey or mouse button field while it waits for input.
+	 * The line is placed on half pixels so it stays sharp.
 	 */
-	private static void paintGhost(Graphics2D pGraphics, JTextField pField, Rectangle pRect) {
-		var before = (String) pField.getClientProperty(BEFORE);
-		if (before == null || before.isEmpty() || !pField.getText().isEmpty()) {
+	private static void paintOutline(Graphics2D pGraphics, boolean pActive, Rectangle pRect) {
+		if (!pActive) {
 			return;
 		}
-		pGraphics.setFont(Theme.fontLight);
-		var shown = Theme.fit(before, pGraphics.getFontMetrics(), pRect.width - 30, false);
-		text(pGraphics, shown, pRect.x + 15, pRect.y + 13, Theme.fontLight, Theme.LITE);
+		var g = (Graphics2D) pGraphics.create();
+		g.setColor(Theme.HERO);
+		g.setStroke(new BasicStroke(1.0F));
+		g.draw(new RoundRectangle2D.Float(pRect.x + 0.5F, pRect.y + 0.5F, pRect.width - 1.0F, pRect.height - 1.0F, Theme.ARC, Theme.ARC));
+		g.dispose();
 	}
 
 	/**
-	 * Saves a trimmed setting, or removes it from the preferences when it is empty or equals its default.
+	 * Saves a trimmed setting, or removes it from the preferences when it equals its default.
+	 * An empty value is saved as such, so a field with a default stays empty, a field without one has nothing to save.
 	 * Failures of the preferences store are ignored.
 	 */
 	private static void savePref(String pKey, String pValue, String pDefault) {
 		try {
 			var v = pValue.trim();
-			if (v.isEmpty() || v.equals(pDefault)) {
+			if (v.equals(pDefault)) {
 				Prefs.PREFS.remove(pKey);
 			} else {
 				Prefs.PREFS.put(pKey, v);
@@ -406,19 +395,14 @@ final class SettingsView extends JComponent {
 		return null;
 	}
 
-	private boolean custom(int i) { return !SettingsView.value(outF[i], OUT_DEFAULTS[i]).equals(OUT_DEFAULTS[i]); }
+	private boolean custom(int i) { return !SettingsView.value(outF[i]).equals(OUT_DEFAULTS[i]); }
 
 	/**
-	 * Gives the value a field stands for, the value from before it was emptied while it is entered and empty.
-	 * A field without such a value stands for its default when empty.
+	 * Gives the value a field stands for, its trimmed text.
+	 * An empty field stands for an empty value, not for its default.
 	 */
-	private static String value(JTextField pField, String pDefault) {
-		var text = pField.getText().trim();
-		if (!text.isEmpty()) {
-			return text;
-		}
-		var before = (String) pField.getClientProperty(BEFORE);
-		return before == null ? pDefault : before.trim();
+	private static String value(JTextField pField) {
+		return pField.getText().trim();
 	}
 
 	private void commit(KeyStroke ks, int swallowCode) {
@@ -458,6 +442,18 @@ final class SettingsView extends JComponent {
 	}
 
 	private void setPage(int p) { page = p; recording = -1; syncFields(); repaint(); }
+
+	/**
+	 * Opens the next page of the page list, or the previous one, in the order of the list from top to bottom.
+	 * The first and the last page do not wrap around, like the model list.
+	 */
+	private void stepPage(int pDirection) {
+		var order = java.util.Arrays.stream(NAV_PAGES).filter(p -> p >= 0).toArray();
+		var next = java.util.Arrays.stream(order).boxed().toList().indexOf(page) + pDirection;
+		if (next >= 0 && next < order.length) {
+			setPage(order[next]);
+		}
+	}
 
 	/**
 	 * Gives the axis of the multiblock settings that a multiblock page edits.
@@ -500,7 +496,7 @@ final class SettingsView extends JComponent {
 	 */
 	private static boolean multiblockCustom(JTextField pField, int pMbPage, int pSlot) {
 		var fallback = SettingsView.multiblockDefault(pMbPage, pSlot);
-		return !SettingsView.value(pField, fallback).equals(fallback);
+		return !SettingsView.value(pField).equals(fallback);
 	}
 
 	/**
@@ -578,7 +574,7 @@ final class SettingsView extends JComponent {
 				c.fillRoundRect(f.x, f.y, f.width, f.height, Theme.ARC, Theme.ARC);
 				c.setColor(Theme.mix(Theme.DARK, Theme.LITE, fadeReset.get(i)));
 				c.fillRoundRect(r.x, r.y, r.width, r.height, Theme.ARC, Theme.ARC);
-				SettingsView.paintGhost(c, outF[i], f);
+				SettingsView.paintOutline(c, outF[i].hasFocus(), f);
 				Icons.drawReset(c, r.x + 15, r.y + 15, custom(i) ? Theme.WHITE : Theme.LITE);
 			}
 		} else if (page == 1) {
@@ -589,8 +585,9 @@ final class SettingsView extends JComponent {
 				c.fillRoundRect(f.x, f.y, f.width, f.height, Theme.ARC, Theme.ARC);
 				c.setColor(Theme.mix(Theme.DARK, Theme.LITE, fadeReset.get(i)));
 				c.fillRoundRect(r.x, r.y, r.width, r.height, Theme.ARC, Theme.ARC);
+				SettingsView.paintOutline(c, recording == i, f);
 				if (recording == i) {
-					text(c, "Record Button", f.x + 15, f.y + 13, Theme.fontLight, Theme.LITE);   // ghost text
+					text(c, "Record Button", f.x + 15, f.y + 13, Theme.fontLight, Theme.HERO);   // ghost text
 				} else {
 					text(c, MouseButtons.format(mouse.buttons[i]), f.x + 15, f.y + 13, Theme.fontLight, Theme.WHITE);
 					if (mouse.conflict(i)) {
@@ -611,8 +608,9 @@ final class SettingsView extends JComponent {
 				c.fillRoundRect(f.x, f.y, f.width, f.height, Theme.ARC, Theme.ARC);
 				c.setColor(Theme.mix(Theme.DARK, Theme.LITE, fadeReset.get(i)));   // hover like the other buttons
 				c.fillRoundRect(r.x, r.y, r.width, r.height, Theme.ARC, Theme.ARC);
+				SettingsView.paintOutline(c, recording == i, f);
 				if (recording == i) {
-					text(c, "Record Hotkey", f.x + 15, f.y + 13, Theme.fontLight, Theme.LITE);   // ghost text
+					text(c, "Record Hotkey", f.x + 15, f.y + 13, Theme.fontLight, Theme.HERO);   // ghost text
 				} else {
 					text(c, Hotkeys.format(hk.keys[i]), f.x + 15, f.y + 13, Theme.fontLight, Theme.WHITE);
 					if (hk.conflict(i)) {
@@ -652,7 +650,7 @@ final class SettingsView extends JComponent {
 				text(pGraphics, CONFLICT, f.x + f.width - 45 - sw, f.y + 13, Theme.fontLight, Theme.ERROR);
 				Icons.drawErrorIcon(pGraphics, f.x + f.width - 30, f.y + 15);
 			}
-			SettingsView.paintGhost(pGraphics, mbF[mbPage][slot], f);
+			SettingsView.paintOutline(pGraphics, mbF[mbPage][slot].hasFocus(), f);
 			Icons.drawReset(pGraphics, r.x + 15, r.y + 15, SettingsView.multiblockCustom(mbF[mbPage][slot], mbPage, slot) ? Theme.WHITE : Theme.LITE);
 		}
 	}
