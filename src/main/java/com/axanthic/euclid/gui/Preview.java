@@ -142,7 +142,7 @@ final class Preview extends JComponent {
 		repaint();
 	}
 
-	/** Path of the loaded file (Lite) or an error message (red) at the bottom left. */
+	/** Path of the loaded file (Lite) or an error message (red) at the bottom left, empty for the "Ready" notice. */
 	void setMessage(String text, boolean error) { message = text == null ? "" : text; isError = error; loading = false; repaint(); }
 
 	/** Shows the path of a file that is being loaded, with the progress ring at 0. */
@@ -157,7 +157,7 @@ final class Preview extends JComponent {
 
 	void setProgress(double p) { progress = Math.max(0, Math.min(1, p)); repaint(); }
 
-	/** Status symbol (15 x 15) left of the path: progress ring while loading, check mark when loaded, "!" on an error. */
+	/** Status symbol (15 x 15) left of the path: progress ring while loading, check mark when loaded or ready, "!" on an error. */
 	private void drawState(Graphics2D g, int x, int y) {
 		if (loading) {
 			g.setStroke(new BasicStroke(2f));
@@ -211,14 +211,12 @@ final class Preview extends JComponent {
 		FontMetrics fm0 = g.getFontMetrics();
 		g.drawString("Euclid", 45, 13 + fm0.getAscent());
 
-		// path / error (bottom left)
-		if (!message.isEmpty()) {
-			g.setFont(Theme.fontLight);
-			FontMetrics fm = g.getFontMetrics();
-			g.setColor(isError ? Theme.ERROR : Theme.LITE);
-			g.drawString(Theme.fit(message, fm, getWidth() - 60 - Theme.GAP, true), 45, getHeight() - 32 + fm.getAscent());
-			drawState(g, 15, getHeight() - 29);
-		}
+		// path / error / ready (bottom left), "Ready" while there is no message yet
+		g.setFont(Theme.fontLight);
+		FontMetrics fm = g.getFontMetrics();
+		g.setColor(isError ? Theme.ERROR : Theme.LITE);
+		g.drawString(Theme.fit(message.isEmpty() ? "Ready" : message, fm, getWidth() - 60 - Theme.GAP, true), 45, getHeight() - 32 + fm.getAscent());
+		drawState(g, 15, getHeight() - 29);
 
 		double scale = scaleNow();
 
@@ -251,22 +249,22 @@ final class Preview extends JComponent {
 				g.drawLine(p.x, p.y, q.x, q.y);
 			}
 		} else {
-		// outline lines (model units -> block space centered on the block)
-		g.setColor(Theme.HERO);
-		g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-		for (double[] l : lines) {
-			Point p = project(l[0] / 16 - .5, l[1] / 16 - .5, l[2] / 16 - .5, scale);
-			Point q = project(l[3] / 16 - .5, l[4] / 16 - .5, l[5] / 16 - .5, scale);
-			g.drawLine(p.x, p.y, q.x, q.y);
-		}
-		if (hover >= 0 && hover < lines.size()) {
-			double[] l = lines.get(hover);
-			g.setColor(Theme.ERROR);
-			g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			Point p = project(l[0] / 16 - .5, l[1] / 16 - .5, l[2] / 16 - .5, scale);
-			Point q = project(l[3] / 16 - .5, l[4] / 16 - .5, l[5] / 16 - .5, scale);
-			g.drawLine(p.x, p.y, q.x, q.y);
-		}
+			// outline lines (model units -> block space centered on the block)
+			g.setColor(Theme.HERO);
+			g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			for (double[] l : lines) {
+				Point p = project(l[0] / 16 - .5, l[1] / 16 - .5, l[2] / 16 - .5, scale);
+				Point q = project(l[3] / 16 - .5, l[4] / 16 - .5, l[5] / 16 - .5, scale);
+				g.drawLine(p.x, p.y, q.x, q.y);
+			}
+			if (hover >= 0 && hover < lines.size()) {
+				double[] l = lines.get(hover);
+				g.setColor(Theme.ERROR);
+				g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+				Point p = project(l[0] / 16 - .5, l[1] / 16 - .5, l[2] / 16 - .5, scale);
+				Point q = project(l[3] / 16 - .5, l[4] / 16 - .5, l[5] / 16 - .5, scale);
+				g.drawLine(p.x, p.y, q.x, q.y);
+			}
 
 		}
 
