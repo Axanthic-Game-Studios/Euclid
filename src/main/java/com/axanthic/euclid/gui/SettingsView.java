@@ -270,11 +270,40 @@ final class SettingsView extends JComponent {
 			@Override public void keyPressed(KeyEvent e) {
 				if (e.getKeyCode() == KeyEvent.VK_ESCAPE || e.getKeyCode() == KeyEvent.VK_ENTER) { e.consume(); requestFocusInWindow(); }
 				if (e.getKeyCode() == KeyEvent.VK_TAB) { e.consume(); focusField(f, e.isShiftDown()); }
+				if (SettingsView.caretKey(e) != 0) { e.consume(); SettingsView.moveCaretToEnd(f, SettingsView.caretKey(e) > 0, e.isShiftDown()); }
 			}
 		});
 		add(f);
 		f.setVisible(false);
 		return f;
+	}
+
+	/**
+	 * Tells where Up or Down sends the caret of a text field, -1 for the start, 1 for the end and 0 for other keys.
+	 * The numpad arrows count too, only Shift may be held, so combinations with other modifiers stay free for hotkeys.
+	 */
+	private static int caretKey(KeyEvent pEvent) {
+		if ((pEvent.getModifiersEx() & Hotkeys.MASKS & ~KeyEvent.SHIFT_DOWN_MASK) != 0) {
+			return 0;
+		}
+		return switch (pEvent.getKeyCode()) {
+			case KeyEvent.VK_UP, KeyEvent.VK_KP_UP -> -1;
+			case KeyEvent.VK_DOWN, KeyEvent.VK_KP_DOWN -> 1;
+			default -> 0;
+		};
+	}
+
+	/**
+	 * Moves the caret of a text field to the start of its text, or to the end, and scrolls it into view.
+	 * When selecting, the text between the caret and that end is selected, like with Shift + Home or Shift + End.
+	 */
+	private static void moveCaretToEnd(JTextField pField, boolean pEnd, boolean pSelect) {
+		var position = pEnd ? pField.getDocument().getLength() : 0;
+		if (pSelect) {
+			pField.moveCaretPosition(position);
+		} else {
+			pField.setCaretPosition(position);
+		}
 	}
 
 	/**
