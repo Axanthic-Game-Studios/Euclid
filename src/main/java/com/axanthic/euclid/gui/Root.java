@@ -67,7 +67,7 @@ final class Root extends JPanel {
 	}
 
 	/** Sidebar width that still leaves room for the preview. */
-	private int sideWNow() { return Math.max(SIDE_MIN, Math.min(sideW, getWidth() - 2 * Theme.GAP - Theme.BTN_H - Theme.GAP - PREVIEW_MIN)); }
+	private int sideWNow() { return Math.max(SIDE_MIN, Math.min(sideW, getWidth() - Theme.BTN_H - 4 * Theme.GAP - PREVIEW_MIN)); }
 	private boolean onEdge(int x) { int sx = getWidth() - Theme.GAP - sideWNow(); return x >= sx - Theme.GAP && x < sx; }
 
 	Root() {
