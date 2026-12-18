@@ -22,6 +22,7 @@ import java.util.Set;
  */
 public final class ModelCode {
 	static final String[] FACE_ORDER = {"north", "east", "south", "west", "up", "down"};
+	static final List<String> DIRECTIONS = java.util.Arrays.asList(FACE_ORDER);   // valid values of "shade_direction_override"
 	public static final String PARENT_BASE = "Identifier.withDefaultNamespace(\"block/block\")";   // base value of the parent identifier
 
 	/**
@@ -119,7 +120,8 @@ public final class ModelCode {
 					lines.add(T5 + ".rotation(rotationBuilder -> rotationBuilder.eulerXYZ(" + codeNums(e) + ").origin(" + codeNums(o) + ")"
 						+ (Boolean.TRUE.equals(r.get("rescale")) ? ".rescale(true)" : "") + ")");
 				}
-				if (Boolean.FALSE.equals(el.get("shade"))) lines.add(T5 + ".shade(false)");
+				if (el.get("shade_direction_override") instanceof String && DIRECTIONS.contains(((String) el.get("shade_direction_override")).toLowerCase(Locale.ROOT)))
+					lines.add(T5 + ".shadeDirectionOverride(Direction." + ((String) el.get("shade_direction_override")).toUpperCase(Locale.ROOT) + ")");   // 26.3: replaces the removed "shade" key, which is no longer read
 				if (el.get("light_emission") instanceof Number && Json.num(el.get("light_emission")) > 0) lines.add(T5 + ".lightEmission(" + (int) Json.num(el.get("light_emission")) + ")");
 				if (el.get("faces") instanceof Map) {
 					Map<String, Object> faces = Json.asMap(el.get("faces"));
