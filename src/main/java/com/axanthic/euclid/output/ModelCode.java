@@ -21,7 +21,7 @@ import java.util.Set;
  * the texture slots are settings (remembered values, defaults below).
  */
 public final class ModelCode {
-	static final String[] FACE_ORDER = {"north", "east", "south", "west", "up", "down"};
+	static final String[] FACE_ORDER = {"down", "up", "north", "south", "west", "east"};   // the order of vanilla's model files
 	static final List<String> DIRECTIONS = java.util.Arrays.asList(FACE_ORDER);   // valid values of "shade_direction_override"
 	public static final String PARENT_BASE = "Identifier.withDefaultNamespace(\"block/block\")";   // base value of the parent identifier
 
@@ -87,7 +87,7 @@ public final class ModelCode {
 		if (m.get("gui_light") instanceof String) body.append(T4).append(".guiLight(UnbakedModel.GuiLight.").append(Names.constName((String) m.get("gui_light"))).append(")\n");
 		if (m.get("render_type") instanceof String) body.append(T4).append(".renderType(\"").append(m.get("render_type")).append("\")\n");
 		if (m.get("display") instanceof Map) {
-			for (Map.Entry<String, Object> d : Json.asMap(m.get("display")).entrySet()) {
+			for (Map.Entry<String, Object> d : orderedDisplay(Json.asMap(m.get("display"))).entrySet()) {
 				if (!(d.getValue() instanceof Map)) continue;
 				Map<String, Object> tv = Json.asMap(d.getValue());
 				StringBuilder s = new StringBuilder(T4 + ".transform(ItemDisplayContext." + displayContext(d.getKey()) + ", transformBuilder -> transformBuilder");
@@ -136,9 +136,9 @@ public final class ModelCode {
 							s.append(".texture(").append(tx.startsWith("#") ? slotName(cfg[1], tx.substring(1)) : "\"" + tx + "\"").append(')');
 						}
 						if (fc.get("cullface") instanceof String && !((String) fc.get("cullface")).isEmpty()) s.append(".cullface(Direction.").append(((String) fc.get("cullface")).toUpperCase(Locale.ROOT)).append(')');
-						if (fc.get("tintindex") instanceof Number) s.append(".tintindex(").append((int) Json.num(fc.get("tintindex"))).append(')');
 						String quadrant = fc.get("rotation") instanceof Number ? quadrant(Json.num(fc.get("rotation"))) : null;
 						if (quadrant != null) s.append(".rotation(").append(quadrant).append(')');
+						if (fc.get("tintindex") instanceof Number) s.append(".tintindex(").append((int) Json.num(fc.get("tintindex"))).append(')');
 						lines.add(s + ")");
 					}
 				}
@@ -149,6 +149,19 @@ public final class ModelCode {
 		body.append(T4).append(".build();\n}");
 		b.append("public static ExtendedModelTemplate ").append(method).append("() {\n").append(body);
 		return b.toString();
+	}
+
+	/** The display contexts in the order of the model schema. */
+	static final List<String> DISPLAY_ORDER = List.of("thirdperson_righthand", "thirdperson_lefthand", "firstperson_righthand", "firstperson_lefthand",
+		"gui", "head", "ground", "fixed", "on_shelf");
+
+	/** The display entries in a fixed order (the schema order), whatever the order in the model file or in its parents is;
+	 *  entries of unknown contexts follow in their original order. */
+	static Map<String, Object> orderedDisplay(Map<String, Object> display) {
+		Map<String, Object> ordered = new LinkedHashMap<>();
+		for (String k : DISPLAY_ORDER) if (display.containsKey(k)) ordered.put(k, display.get(k));
+		for (Map.Entry<String, Object> e : display.entrySet()) ordered.putIfAbsent(e.getKey(), e.getValue());
+		return ordered;
 	}
 
 	/** The rotation of a face as the constant of the enum Quadrant (R90, R180, R270). Like vanilla, multiples of 90 are accepted and negative

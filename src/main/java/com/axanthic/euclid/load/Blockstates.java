@@ -144,6 +144,7 @@ public final class Blockstates {
 				p.ref = (String) var.get("model");
 				p.x = var.get("x") instanceof Number ? (int) Json.num(var.get("x")) : 0;
 				p.y = var.get("y") instanceof Number ? (int) Json.num(var.get("y")) : 0;
+				p.z = var.get("z") instanceof Number ? (int) Json.num(var.get("z")) : 0;   // 26.3: applied after x and y
 				p.weight = var.get("weight") instanceof Number ? Math.max(1, (int) Json.num(var.get("weight"))) : 0;   // 0 = not given
 				Part.classify(p, multiblock);
 				mine.add(p);
@@ -152,13 +153,13 @@ public final class Blockstates {
 				Part p = mine.get(i);
 				p.idx = i;
 				p.rowKey = p.key + "\0" + i;
-				rows.put(p.rowKey, new Row(p.key, p.weight, p.ref, p.x, p.y));
+				rows.put(p.rowKey, new Row(p.key, p.weight, p.ref, p.x, p.y, p.z));
 				parts.add(p);
 			}
 		}
 
 		Map<String, List<Part>> groups = new HashMap<>();
-		for (Part p : parts) if (p.multi) groups.computeIfAbsent(p.group + "|" + p.x + "|" + p.y, k -> new ArrayList<>()).add(p);
+		for (Part p : parts) if (p.multi) groups.computeIfAbsent(p.group + "|" + p.x + "|" + p.y + "|" + p.z, k -> new ArrayList<>()).add(p);
 
 		Map<String, Map<String, Object>> models = Models.checkModels(parts.stream().map(q -> q.ref).collect(java.util.stream.Collectors.toList()), roots);
 
@@ -178,7 +179,7 @@ public final class Blockstates {
 					baseCache.put(p.ref, base);
 				}
 				List<double[]> lines = new ArrayList<>();
-				for (double[] l : base) lines.add(p.x == 0 && p.y == 0 ? l : Vectors.varRot(l, p.x, p.y));
+				for (double[] l : base) lines.add(p.x == 0 && p.y == 0 && p.z == 0 ? l : Vectors.varRot(l, p.x, p.y, p.z));
 				out.put(p.rowKey, Outlines.dedupe(lines));
 				List<double[][]> els = solidCache.get(p.ref);
 				if (els == null) {
@@ -189,7 +190,7 @@ public final class Blockstates {
 				List<double[][]> turned = new ArrayList<>();
 				for (double[][] c : els) {
 					double[][] n = new double[c.length][];
-					for (int i = 0; i < c.length; i++) n[i] = p.x == 0 && p.y == 0 ? c[i] : Vectors.rotPt(c[i], p.x, p.y);
+					for (int i = 0; i < c.length; i++) n[i] = p.x == 0 && p.y == 0 && p.z == 0 ? c[i] : Vectors.rotPt(c[i], p.x, p.y, p.z);
 					turned.add(n);
 				}
 				solids.put(p.rowKey, turned);
@@ -200,7 +201,7 @@ public final class Blockstates {
 			List<double[][]> all = new ArrayList<>();
 			StringBuilder sig = new StringBuilder();   // identifies the union: parts with the same signature give the same outline
 			Set<String> seen = new HashSet<>();
-			for (Part q0 : groups.get(p.group + "|" + p.x + "|" + p.y)) {
+			for (Part q0 : groups.get(p.group + "|" + p.x + "|" + p.y + "|" + p.z)) {
 				if (!seen.add(q0.key)) continue;   // one model per key; of the other keys the first one
 				Part q = q0.key.equals(p.key) ? p : q0;
 				List<double[][]> els = cornerCache.get(q.ref);
@@ -216,19 +217,20 @@ public final class Blockstates {
 					cornerCache.put(q.ref, els);
 				}
 				double[] d = {16.0 * (q.cell[0] - p.cell[0]), 16.0 * (q.cell[1] - p.cell[1]), 16.0 * (q.cell[2] - p.cell[2])};
-				sig.append(q.ref).append(',').append(q.x).append(',').append(q.y).append(',').append(d[0]).append(',').append(d[1]).append(',').append(d[2]).append(';');
+				sig.append(q.ref).append(',').append(q.x).append(',').append(q.y).append(',').append(q.z).append(',').append(d[0]).append(',').append(d[1]).append(',').append(d[2]).append(';');
 				if (p.x != 0) d = Vectors.rotate(d, 0, -p.x);
 				if (p.y != 0) d = Vectors.rotate(d, 1, -p.y);
+				if (p.z != 0) d = Vectors.rotate(d, 2, -p.z);
 				for (double[][] c : els) {
 					double[][] n = new double[c.length][];
 					for (int i = 0; i < c.length; i++) {
-						double[] r = Vectors.rotPt(c[i], q.x, q.y);
+						double[] r = Vectors.rotPt(c[i], q.x, q.y, q.z);
 						n[i] = new double[]{r[0] + d[0], r[1] + d[1], r[2] + d[2]};
 					}
 					all.add(n);
 				}
 			}
-			String sigKey = p.x + "," + p.y + "|" + sig;
+			String sigKey = p.x + "," + p.y + "," + p.z + "|" + sig;
 			List<double[]> lines = unionCache.get(sigKey);
 			if (lines == null) {
 				lines = new ArrayList<>();

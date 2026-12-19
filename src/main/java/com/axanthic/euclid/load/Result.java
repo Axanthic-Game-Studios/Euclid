@@ -28,12 +28,13 @@ public final class Result {
 		return r == null ? rowKey : r.label;
 	}
 
-	/** Rotation badges of a row: "X = 90", "Y = 180" (none if the model is not rotated). */
+	/** Rotation badges of a row: "X = 90", "Y = 180", "Z = 270" (none if the model is not rotated). */
 	public List<String> badges(String rowKey) {
 		Row r = rows.get(rowKey);
 		List<String> b = new ArrayList<>();
 		if (r != null && r.x != 0) b.add("X = " + r.x);
 		if (r != null && r.y != 0) b.add("Y = " + r.y);
+		if (r != null && r.z != 0) b.add("Z = " + r.z);
 		return b;
 	}
 

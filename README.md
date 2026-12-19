@@ -4,7 +4,7 @@
 
 ### Import
 
-Euclid supports either a single block model or block state. If the file is inside an `assets` folder, Euclid resolves every referenced parent or model within the imported file, as long as the referenced files are saved in the expected locations following Minecraft's asset structure. With this, a block state brings in every model of its variants, each one rotated by the variant's `x` and `y` rotation. Variants with several weighted models list each model on its own. Multipart block states are not supported yet.
+Euclid supports either a single block model or block state. If the file is inside an `assets` folder, Euclid resolves every referenced parent or model within the imported file, as long as the referenced files are saved in the expected locations following Minecraft's asset structure. With this, a block state brings in every model of its variants, each one rotated by the variant's `x`, `y` and `z` rotation. Variants with several weighted models list each model on its own. Multipart block states are not supported yet.
 
 ### Mode
 

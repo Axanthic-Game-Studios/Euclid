@@ -11,7 +11,7 @@ final class Part {
 	String key, ref, group = "";
 	String rowKey;       // key + "\0" + index of the model within the key
 	int idx, weight;
-	int x, y;
+	int x, y, z;
 	int[] cell = new int[3];
 	String[] prop = new String[3]; // name of the position property per axis
 	boolean multi;

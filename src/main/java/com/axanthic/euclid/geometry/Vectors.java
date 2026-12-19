@@ -25,21 +25,23 @@ public final class Vectors {
 	public static double r4(double v) { return Math.round(v * 10000.0) / 10000.0 + 0.0; }
 
 	/**
-	 * Blockstate variant rotation about the block centre: x first, then y (like vanilla).
-	 * Both use the negative angle in vanilla's convention (y verified in game, x not yet).
+	 * Blockstate variant rotation about the block centre: x first, then y, then z (like vanilla).
+	 * All three use the negative angle in vanilla's convention (y verified in game, x and z not yet).
 	 */
-	public static double[] varRot(double[] l, int x, int y) {
-		double dx = -x, dy = -y;
+	public static double[] varRot(double[] l, int x, int y, int z) {
+		double dx = -x, dy = -y, dz = -z;
 		double[] a = {l[0] - 8, l[1] - 8, l[2] - 8}, b = {l[3] - 8, l[4] - 8, l[5] - 8};
 		if (x != 0) { a = rotate(a, 0, dx); b = rotate(b, 0, dx); }
 		if (y != 0) { a = rotate(a, 1, dy); b = rotate(b, 1, dy); }
+		if (z != 0) { a = rotate(a, 2, dz); b = rotate(b, 2, dz); }
 		return new double[]{a[0] + 8, a[1] + 8, a[2] + 8, b[0] + 8, b[1] + 8, b[2] + 8};
 	}
 
-	public static double[] rotPt(double[] p, int x, int y) {
+	public static double[] rotPt(double[] p, int x, int y, int z) {
 		double[] a = {p[0] - 8, p[1] - 8, p[2] - 8};
 		if (x != 0) a = rotate(a, 0, -x);
 		if (y != 0) a = rotate(a, 1, -y);
+		if (z != 0) a = rotate(a, 2, -z);
 		return new double[]{a[0] + 8, a[1] + 8, a[2] + 8};
 	}
 }
